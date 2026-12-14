@@ -44,6 +44,8 @@ import {
 
   Printer,
 
+  UserPlus,
+
 } from 'lucide-react';
 
 import { StatusBadge, ReceiptModal, RecordPaymentModal } from '@/components/billing';
@@ -315,11 +317,24 @@ export default function AppointmentCardGrid({
                       ) : null}
                     </div>
 
-                    {/* Patient VID */}
-                    <div className="mt-0.5">
-                      <span className="text-xs text-slate-500 font-mono font-semibold whitespace-nowrap tracking-tight">
-                        {apt.patient_vid}
-                      </span>
+                    {/* Patient VID or Unregistered Badge */}
+                    <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                      {apt.is_unregistered || !apt.patient_id ? (
+                        <>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                            Unregistered
+                          </span>
+                          {(apt.patient_phone || apt.guest_phone) && (
+                            <span className="text-xs text-slate-500 font-mono whitespace-nowrap">
+                              📞 {apt.patient_phone || apt.guest_phone}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-500 font-mono font-semibold whitespace-nowrap tracking-tight">
+                          {apt.patient_vid}
+                        </span>
+                      )}
                     </div>
 
                     {/* Couple OPD Metadata Banner */}
@@ -473,7 +488,7 @@ export default function AppointmentCardGrid({
 
                   {/* Triage button for waiting or scheduled (NOT required for Cosmetic Gynecology) */}
 
-                  {!isCosGyn && (apt.status === 'waiting' || apt.status === 'scheduled') && can('action:record_vitals') && (
+                  {!isCosGyn && !apt.is_unregistered && apt.patient_id && (apt.status === 'waiting' || apt.status === 'scheduled') && can('action:record_vitals') && (
 
                     <button
 
@@ -503,7 +518,35 @@ export default function AppointmentCardGrid({
 
 
 
-                  {apt.status === 'scheduled' && (
+                  {apt.status === 'scheduled' && (apt.is_unregistered || !apt.patient_id) && (
+
+                    <button
+
+                      onClick={() => {
+                        const params = new URLSearchParams({
+                          appointment_id: String(apt.id),
+                          name: apt.patient_name || apt.guest_name || '',
+                          phone: apt.patient_phone || apt.guest_phone || '',
+                          gender: apt.patient_gender || apt.guest_gender || '',
+                          doctor_id: apt.doctor_id ? String(apt.doctor_id) : '',
+                          visit_type: apt.visit_type || 'consultation',
+                        });
+                        router.push(`/patients/register?${params.toString()}`);
+                      }}
+
+                      className="flex-1 text-xs font-bold px-3 py-2 bg-amber-500 text-white rounded-md hover:bg-amber-600 transition-colors flex items-center justify-center gap-1.5 shadow-2xs"
+
+                    >
+
+                      <UserPlus className="w-3.5 h-3.5" />
+
+                      <span>Register &amp; Check-In</span>
+
+                    </button>
+
+                  )}
+
+                  {apt.status === 'scheduled' && !apt.is_unregistered && apt.patient_id && (
 
                     <button
 

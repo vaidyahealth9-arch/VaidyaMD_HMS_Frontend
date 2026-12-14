@@ -34,6 +34,7 @@ interface PosTabProps {
     unit_price: number;
     pack_size?: number;
     sheet_price?: number;
+    batch_id?: string;
     batch_number?: string;
   }>;
   setPosCart: React.Dispatch<React.SetStateAction<any[]>>;
@@ -125,7 +126,13 @@ export default function PosTab({
       return pharmacyApi.dispenseFEFO({
         patient_id: effectivePatientId,
         indent_id: activeIndentId || undefined,
-        items: posCart.map((i) => ({ item_code: i.item_code, quantity: i.quantity })),
+        items: posCart.map((i) => ({
+          item_code: i.item_code,
+          item_name: i.item_name,
+          batch_id: i.batch_id,
+          batch_number: i.batch_number,
+          quantity: i.quantity,
+        })),
         doctor_id: posDoctorId || undefined,
         doctor_name: posDoctorName === 'External / Outside Doctor' ? posExternalDoctor : (posDoctorName || activeIndentDetails?.items?.[0]?.doctor_name || (staffDoctors[0]?.name ? (staffDoctors[0].name.startsWith('Dr') ? staffDoctors[0].name : `Dr. ${staffDoctors[0].name}`) : 'Dr. Pooja Papishetty')),
         referring_doctor: posDoctorName === 'External / Outside Doctor' ? posExternalDoctor : (posDoctorName || activeIndentDetails?.items?.[0]?.doctor_name || (staffDoctors[0]?.name ? (staffDoctors[0].name.startsWith('Dr') ? staffDoctors[0].name : `Dr. ${staffDoctors[0].name}`) : 'Dr. Pooja Papishetty')),
@@ -190,6 +197,9 @@ export default function PosTab({
         unit_price: i.unit_price,
         total: i.quantity * i.unit_price,
         service_code: i.item_code,
+        item_name: i.item_name,
+        batch_id: i.batch_id,
+        batch_number: i.batch_number,
         category: 'Pharmacy',
       })),
       defaultDiscount: posDiscount,
@@ -220,10 +230,15 @@ export default function PosTab({
     const unitPrice = Math.round((sheetPrice / packSize) * 100) / 100;
 
     setPosCart((prev) => {
-      const existing = prev.find((i) => i.item_code === batch.item_code);
+      const targetName = (batch.item_name || '').trim().toLowerCase();
+      const existing = prev.find(
+        (i) => i.item_code === batch.item_code && (i.item_name || '').trim().toLowerCase() === targetName
+      );
       if (existing) {
         return prev.map((i) =>
-          i.item_code === batch.item_code ? { ...i, quantity: i.quantity + 1 } : i
+          i.item_code === batch.item_code && (i.item_name || '').trim().toLowerCase() === targetName
+            ? { ...i, quantity: i.quantity + 1 }
+            : i
         );
       }
       return [
@@ -235,6 +250,7 @@ export default function PosTab({
           pack_size: packSize,
           sheet_price: sheetPrice,
           unit_price: unitPrice,
+          batch_id: batch.id,
           batch_number: batch.batch_number,
         },
       ];

@@ -14,6 +14,10 @@ export interface LineItem {
   unit_price: number;
   total: number;
   service_code?: string;
+  item_name?: string;
+  batch_id?: string;
+  batch_number?: string;
+  category?: string;
   patient_package_id?: string;
   package_item_id?: string;
   is_package_covered?: boolean;

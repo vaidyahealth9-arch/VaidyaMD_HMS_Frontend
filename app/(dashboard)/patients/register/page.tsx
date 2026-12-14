@@ -42,6 +42,7 @@ export default function RegisterPatientPage() {
   const [queueForOpd, setQueueForOpd] = useState(true);
   const [opdDoctorId, setOpdDoctorId] = useState('');
   const [opdVisitType, setOpdVisitType] = useState('consultation');
+  const [linkedAppointmentId, setLinkedAppointmentId] = useState<string | null>(null);
 
   const {
     form,
@@ -59,6 +60,26 @@ export default function RegisterPatientPage() {
     authApi.listUsers().then((u: any) => {
       if (Array.isArray(u)) setDoctorsList(u.filter((x: any) => isUserDoctor(x)));
     }).catch(() => {});
+
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const aptId = params.get('appointment_id');
+      const nameParam = params.get('name');
+      const phoneParam = params.get('phone');
+      const genderParam = params.get('gender');
+      const doctorParam = params.get('doctor_id');
+      const visitTypeParam = params.get('visit_type');
+
+      if (aptId) setLinkedAppointmentId(aptId);
+      if (nameParam) update('name', nameParam);
+      if (phoneParam) update('phone', phoneParam);
+      if (genderParam) update('gender', genderParam);
+      if (doctorParam) {
+        update('treating_doctor_id', doctorParam);
+        setOpdDoctorId(doctorParam);
+      }
+      if (visitTypeParam) setOpdVisitType(visitTypeParam);
+    }
   }, []);
 
   const activeBranchId = currentBranch?.id || branches?.[0]?.id || user?.branch_id;
@@ -153,10 +174,19 @@ export default function RegisterPatientPage() {
         }
       }
 
-      // Direct Check-In to Today's OPD Waiting Queue if selected
+      // Direct Check-In to Today's OPD Waiting Queue (or link existing unregistered appointment)
       let appointmentRes: any = null;
       const effectiveDoctorId = form.treating_doctor_id || opdDoctorId || doctorsList[0]?.id;
-      if (queueForOpd && effectiveDoctorId) {
+      if (linkedAppointmentId) {
+        try {
+          appointmentRes = await appointmentsApi.update(linkedAppointmentId, {
+            patient_id: primaryPatient.id,
+            status: queueForOpd ? 'waiting' : 'scheduled',
+          });
+        } catch (apptErr) {
+          console.warn('Appointment link & check-in notice:', apptErr);
+        }
+      } else if (queueForOpd && effectiveDoctorId) {
         try {
           const apptMeta: Record<string, any> = {};
           if (isCouple && partnerRes) {
@@ -231,6 +261,29 @@ export default function RegisterPatientPage() {
           </Link>
         }
       />
+
+      {linkedAppointmentId && (
+        <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs font-medium flex items-center justify-between gap-2">
+          <span>
+            <strong>Completing Arrival Registration:</strong> Details pre-filled from the scheduled appointment. Saving will generate the VID, bill any applicable tariff, and move the appointment to the Waiting Queue.
+          </span>
+        </div>
+      )}
+
+      {linkedAppointmentId && (
+        <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-md text-xs font-semibold flex items-center justify-between">
+          <span>
+            Converting scheduled unregistered appointment — saving will register this patient, generate their VID, and check them into the OPD queue.
+          </span>
+          <button
+            type="button"
+            onClick={() => setLinkedAppointmentId(null)}
+            className="text-amber-700 hover:text-amber-900 underline text-[11px] ml-3 flex-shrink-0"
+          >
+            Unlink
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-md text-xs font-semibold flex items-center justify-between">

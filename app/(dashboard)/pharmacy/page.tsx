@@ -69,6 +69,7 @@ export default function PharmacyPage() {
     unit_price: number;
     pack_size?: number;
     sheet_price?: number;
+    batch_id?: string;
     batch_number?: string;
   }>>([]);
   const [posPatientId, setPosPatientId] = useState<string>('');
@@ -87,11 +88,16 @@ export default function PharmacyPage() {
       const codeKey = (it.item_code || '').trim().toLowerCase();
       const nameKey = (it.item_name || it.drug_name || '').trim().toLowerCase();
 
-      const matchedBatch = batches.find((b: any) =>
-        (b.item_code && b.item_code.trim().toLowerCase() === codeKey) ||
-        (b.item_name && b.item_name.trim().toLowerCase() === nameKey) ||
-        (b.item_name && b.item_name.trim().toLowerCase().includes(nameKey))
-      );
+      const matchedBatch =
+        (nameKey
+          ? batches.find((b: any) => b.item_name && b.item_name.trim().toLowerCase() === nameKey)
+          : undefined) ||
+        (codeKey
+          ? batches.find((b: any) => b.item_code && b.item_code.trim().toLowerCase() === codeKey)
+          : undefined) ||
+        (nameKey
+          ? batches.find((b: any) => b.item_name && b.item_name.trim().toLowerCase().includes(nameKey))
+          : undefined);
 
       const pSz = Math.max(1, matchedBatch?.pack_size || 1);
       const sheetPrice = Number(matchedBatch?.selling_price || matchedBatch?.mrp || 10);
@@ -105,6 +111,7 @@ export default function PharmacyPage() {
         pack_size: pSz,
         sheet_price: sheetPrice,
         unit_price: unitPrice,
+        batch_id: matchedBatch?.id,
         batch_number: matchedBatch?.batch_number || 'FEFO Auto',
       });
     }
@@ -195,10 +202,15 @@ export default function PharmacyPage() {
     const unitPrice = Math.round((sheetPrice / packSize) * 100) / 100;
 
     setPosCart((prev) => {
-      const existing = prev.find((i) => i.item_code === batch.item_code);
+      const targetName = (batch.item_name || '').trim().toLowerCase();
+      const existing = prev.find(
+        (i) => i.item_code === batch.item_code && (i.item_name || '').trim().toLowerCase() === targetName
+      );
       if (existing) {
         return prev.map((i) =>
-          i.item_code === batch.item_code ? { ...i, quantity: i.quantity + 1 } : i
+          i.item_code === batch.item_code && (i.item_name || '').trim().toLowerCase() === targetName
+            ? { ...i, quantity: i.quantity + 1 }
+            : i
         );
       }
       return [
@@ -210,6 +222,7 @@ export default function PharmacyPage() {
           pack_size: packSize,
           sheet_price: sheetPrice,
           unit_price: unitPrice,
+          batch_id: batch.id,
           batch_number: batch.batch_number,
         },
       ];

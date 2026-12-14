@@ -184,6 +184,8 @@ export default function BookAppointmentModal({
   };
 
   const [bookForm, setBookForm] = useState(getInitialBookForm);
+  const [patientMode, setPatientMode] = useState<'registered' | 'unregistered'>('registered');
+  const [guestForm, setGuestForm] = useState({ guest_name: '', guest_phone: '', guest_gender: '' });
   const [patientSearchTerm, setPatientSearchTerm] = useState('');
   const [patientSearchFocus, setPatientSearchFocus] = useState(false);
   const [notifyPatientSms, setNotifyPatientSms] = useState(true);
@@ -254,6 +256,12 @@ export default function BookAppointmentModal({
       .slice(0, 8);
   }, [patients, patientSearchTerm]);
 
+  const matchedExistingByPhone = useMemo(() => {
+    const ph = guestForm.guest_phone.trim();
+    if (patientMode !== 'unregistered' || ph.length < 6) return null;
+    return patients.find((p) => p.phone && p.phone.includes(ph)) || null;
+  }, [patientMode, guestForm.guest_phone, patients]);
+
   const quickNoteChips = [
     'Day 8 TVS Follicular Scan',
     'Trigger shot check & OPU prep',
@@ -279,8 +287,12 @@ export default function BookAppointmentModal({
 
   const handleBookAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bookForm.patient_id || !bookForm.doctor_id) {
+    if (patientMode === 'registered' && (!bookForm.patient_id || !bookForm.doctor_id)) {
       toast.error('Missing fields', 'Please select both patient and treating consultant');
+      return;
+    }
+    if (patientMode === 'unregistered' && (!guestForm.guest_name.trim() || !guestForm.guest_phone.trim() || !bookForm.doctor_id)) {
+      toast.error('Missing fields', 'Please enter patient name, phone number, and treating consultant');
       return;
     }
 
@@ -292,9 +304,10 @@ export default function BookAppointmentModal({
 
     setIsBooking(true);
     try {
-      const fee = Number(bookForm.consultation_fee) || 0;
+      const isUnreg = patientMode === 'unregistered';
+      const fee = isUnreg ? 0 : (Number(bookForm.consultation_fee) || 0);
 
-      const isCouple = Boolean(isCoupleVisit && selectedPatientObj?.partner_name);
+      const isCouple = !isUnreg && Boolean(isCoupleVisit && selectedPatientObj?.partner_name);
       const apptMeta: Record<string, any> = {};
       if (isCouple) {
         apptMeta.is_couple_visit = true;
@@ -304,25 +317,38 @@ export default function BookAppointmentModal({
       }
 
       await appointmentsApi.create({
-        patient_id: bookForm.patient_id,
+        ...(isUnreg
+          ? {
+              guest_name: guestForm.guest_name.trim(),
+              guest_phone: guestForm.guest_phone.trim(),
+              guest_gender: guestForm.guest_gender || undefined,
+              status: 'scheduled',
+            }
+          : {
+              patient_id: bookForm.patient_id,
+              status: bookForm.status,
+            }),
         doctor_id: bookForm.doctor_id,
         department: bookForm.department,
         scheduled_at: new Date(bookForm.scheduled_at).toISOString(),
         visit_type: bookForm.visit_type,
-        status: bookForm.status,
         consultation_fee: fee,
         notes: bookForm.notes,
         metadata: Object.keys(apptMeta).length > 0 ? apptMeta : undefined,
       });
       toast.success(
-        'Appointment Confirmed',
-        bookForm.status === 'waiting'
+        isUnreg ? 'Slot Reserved' : 'Appointment Confirmed',
+        isUnreg
+          ? 'Slot reserved for unregistered patient. Register & bill upon physical arrival.'
+          : bookForm.status === 'waiting'
           ? (isCouple ? 'Couple checked into OPD Waiting Queue (1 Token, 1 Fee).' : 'Patient directly checked into the OPD Waiting Queue.')
           : (isCouple ? 'Couple appointment scheduled on clinical roster.' : 'Appointment scheduled on the clinical roster.')
       );
       onSuccess();
       onClose();
       setBookForm(getInitialBookForm());
+      setGuestForm({ guest_name: '', guest_phone: '', guest_gender: '' });
+      setPatientMode('registered');
       setPatientSearchTerm('');
     } catch (err: any) {
       toast.error('Booking Failed', err.message || 'Failed to book appointment');
@@ -362,23 +388,102 @@ export default function BookAppointmentModal({
             <form onSubmit={handleBookAppointment} className="space-y-4">
               {/* 1. Patient Selection */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-slate-700">
                     Patient <span className="text-red-500">*</span>
                   </label>
-                  {!selectedPatientObj && (
-                    <Link
-                      href="/patients/register"
-                      target="_blank"
-                      className="text-[11px] font-bold text-primary hover:text-primary-mid flex items-center gap-1"
+                  <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setPatientMode('registered')}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors ${
+                        patientMode === 'registered'
+                          ? 'bg-white text-primary shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-800'
+                      }`}
+                    >
+                      Registered
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPatientMode('unregistered');
+                        setBookForm((prev) => ({ ...prev, patient_id: '', status: 'scheduled' }));
+                        setPatientSearchFocus(false);
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors flex items-center gap-1 ${
+                        patientMode === 'unregistered'
+                          ? 'bg-amber-500 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-800'
+                      }`}
                     >
                       <UserPlus className="w-3 h-3" />
-                      <span>+ New Patient</span>
-                    </Link>
-                  )}
+                      <span>Unregistered</span>
+                    </button>
+                  </div>
                 </div>
 
-                {!selectedPatientObj ? (
+                {patientMode === 'unregistered' ? (
+                  <div className="space-y-2 p-3 bg-amber-50/60 border border-amber-200 rounded-xl">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="sm:col-span-1">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Patient Name *"
+                          value={guestForm.guest_name}
+                          onChange={(e) => setGuestForm((prev) => ({ ...prev, guest_name: e.target.value }))}
+                          className="vmd-input text-xs py-2 w-full bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-1">
+                        <input
+                          type="tel"
+                          required
+                          placeholder="Phone Number *"
+                          value={guestForm.guest_phone}
+                          onChange={(e) => setGuestForm((prev) => ({ ...prev, guest_phone: e.target.value }))}
+                          className="vmd-input text-xs py-2 w-full bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-1">
+                        <select
+                          value={guestForm.guest_gender}
+                          onChange={(e) => setGuestForm((prev) => ({ ...prev, guest_gender: e.target.value }))}
+                          className="vmd-input text-xs py-2 w-full bg-white"
+                        >
+                          <option value="">Gender (Optional)</option>
+                          <option value="female">Female</option>
+                          <option value="male">Male</option>
+                          <option value="other">Other</option>
+                        </select>
+                      </div>
+                    </div>
+                    {matchedExistingByPhone && (
+                      <div className="flex items-center justify-between gap-2 bg-white border border-primary/30 rounded-lg px-2.5 py-1.5 text-[11px]">
+                        <span className="text-slate-700 truncate">
+                          Existing patient found: <strong>{matchedExistingByPhone.name}</strong> ({matchedExistingByPhone.vid})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPatientMode('registered');
+                            setBookForm((prev) => ({ ...prev, patient_id: matchedExistingByPhone.id }));
+                            if (matchedExistingByPhone.treating_doctor_id) {
+                              handleSelectDoctor(matchedExistingByPhone.treating_doctor_id);
+                            }
+                          }}
+                          className="text-primary font-bold hover:underline flex-shrink-0"
+                        >
+                          Select Instead
+                        </button>
+                      </div>
+                    )}
+                    <p className="text-[11px] text-amber-800">
+                      Reserves a slot without creating a patient record or VID. Full registration &amp; billing happen on arrival.
+                    </p>
+                  </div>
+                ) : !selectedPatientObj ? (
                   <div className="relative">
                     <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
@@ -602,20 +707,22 @@ export default function BookAppointmentModal({
                   />
                   {/* Quick Slots */}
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBookForm((prev) => ({
-                          ...prev,
-                          scheduled_at: getNowDateTimeLocal(),
-                          status: 'waiting',
-                        }));
-                      }}
-                      className="text-[10px] font-bold px-2 py-1.5 rounded bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
-                      title="Direct check-in into Waiting Queue"
-                    >
-                      ⚡ Now (Walk-In)
-                    </button>
+                    {patientMode === 'registered' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBookForm((prev) => ({
+                            ...prev,
+                            scheduled_at: getNowDateTimeLocal(),
+                            status: 'waiting',
+                          }));
+                        }}
+                        className="text-[10px] font-bold px-2 py-1.5 rounded bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
+                        title="Direct check-in into Waiting Queue"
+                      >
+                        ⚡ Now (Walk-In)
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -695,32 +802,38 @@ export default function BookAppointmentModal({
               </div>
 
               {/* Consultation Fee & Upfront Billing */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                  <span>Consultation Fee (₹)</span>
-                  <span className="text-[10px] text-slate-400 font-normal">Standard tariff</span>
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs text-slate-400 font-bold">₹</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="50"
-                    value={bookForm.consultation_fee ?? 0}
-                    onChange={(e) => {
-                      setBookForm({
-                        ...bookForm,
-                        consultation_fee: Number(e.target.value),
-                      });
-                    }}
-                    placeholder="0"
-                    className="vmd-input text-xs py-2 pl-7 font-bold text-slate-800"
-                  />
+              {patientMode === 'registered' ? (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
+                    <span>Consultation Fee (₹)</span>
+                    <span className="text-[10px] text-slate-400 font-normal">Standard tariff</span>
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2 text-xs text-slate-400 font-bold">₹</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="50"
+                      value={bookForm.consultation_fee ?? 0}
+                      onChange={(e) => {
+                        setBookForm({
+                          ...bookForm,
+                          consultation_fee: Number(e.target.value),
+                        });
+                      }}
+                      placeholder="0"
+                      className="vmd-input text-xs py-2 pl-7 font-bold text-slate-800"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Tariff recorded for this appointment. Payments, discounts, and settlements are managed via Unified Billing.
+                  </p>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Tariff recorded for this appointment. Payments, discounts, and settlements are managed via Unified Billing.
-                </p>
-              </div>
+              ) : (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-600">
+                  <strong className="text-slate-800">Billing deferred:</strong> Registration &amp; consultation fee will be billed when the patient arrives physically.
+                </div>
+              )}
 
               {/* 5. Clinical Notes & SMS toggle */}
               <div className="space-y-2">
