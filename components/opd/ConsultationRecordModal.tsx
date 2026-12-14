@@ -193,6 +193,13 @@ export default function ConsultationRecordModal({
                 </div>
               )}
 
+              {record.data?.previous_investigations && (
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-200/70">
+                  <span className="font-semibold text-slate-700 text-xs">Previous Investigations:</span>
+                  <p className="text-xs text-slate-800 mt-1 whitespace-pre-line">{record.data.previous_investigations}</p>
+                </div>
+              )}
+
               {(record.data?.cvs_findings || record.data?.rs_findings || record.data?.cns_findings) && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200/70">
                   {record.data?.cvs_findings && (
@@ -232,17 +239,15 @@ export default function ConsultationRecordModal({
                 </p>
               </div>
               {(record.data?.investigations_to_be_advised ||
-                record.data?.investigations_ordered ||
-                record.data?.previous_investigations) && (
+                record.data?.investigations_ordered) && (
                 <div className="pt-2 border-t border-slate-200/60">
                   <span className="font-semibold text-slate-700 text-xs flex items-center gap-1">
                     <FlaskConical className="w-3.5 h-3.5 text-primary" />
-                    <span>Investigations:</span>
+                    <span>Advised Investigations:</span>
                   </span>
                   <p className="text-xs text-slate-800 mt-1 whitespace-pre-line">
                     {record.data?.investigations_to_be_advised ||
-                      record.data?.investigations_ordered ||
-                      record.data?.previous_investigations}
+                      record.data?.investigations_ordered}
                   </p>
                 </div>
               )}

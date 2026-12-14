@@ -52,10 +52,16 @@ export default function OPDSidebar({
   const displayConsultations = React.useMemo(() => {
     if (!consultationHistory || consultationHistory.length === 0) return [];
     const linkedTriageIds = new Set(
-      consultationHistory.map((r: any) => r.data?.linked_triage_record_id).filter(Boolean)
+      consultationHistory
+        .map((r: any) => {
+          const tid = r.data?.linked_triage_record_id;
+          return tid && tid !== r.id ? tid : null;
+        })
+        .filter(Boolean)
     );
     return consultationHistory.filter((rec: any) => {
-      if (linkedTriageIds.has(rec.id)) return false;
+      const isOpdConsult = rec.record_type === 'opd_consultation' || rec.data?.record_type === 'opd_consultation';
+      if (linkedTriageIds.has(rec.id) && !isOpdConsult) return false;
       const isTriageOnly = rec.record_type === 'nurse_triage' || rec.data?.record_type === 'nurse_triage';
       if (!isTriageOnly) return true;
       const recDate = rec.created_at ? new Date(rec.created_at).toDateString() : '';
@@ -103,7 +109,7 @@ export default function OPDSidebar({
                 }`}
               >
                 <History className="w-3 h-3 text-slate-500" />
-                <span>Consults ({consultationHistory?.length || 0})</span>
+                <span>Consults ({displayConsultations.length})</span>
               </button>
               <button
                 type="button"

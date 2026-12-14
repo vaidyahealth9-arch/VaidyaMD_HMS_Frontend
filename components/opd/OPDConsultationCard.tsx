@@ -4,7 +4,7 @@ import React from 'react';
 import { Clock, FileText, Printer, Trash2 } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Badge } from '@/shared/ui/badge';
-import { formatDateTime, safeString } from '@/lib/utils';
+import { formatDate, formatDateTime, safeString } from '@/lib/utils';
 
 interface OPDConsultationCardProps {
   record: any;
@@ -44,7 +44,14 @@ export default function OPDConsultationCard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
         <div className="flex items-center gap-2 flex-wrap">
           <Clock className="w-4 h-4 text-slate-400" />
-          <span className="text-xs font-bold text-slate-800">{formatDateTime(record.created_at)}</span>
+          <span className="text-xs font-bold text-slate-800">
+            {record.data?.visit_date ? formatDate(record.data.visit_date) : formatDateTime(record.created_at)}
+          </span>
+          {record.data?.visit_date && (
+            <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-800 border-amber-200 font-semibold">
+              Rx Date
+            </Badge>
+          )}
           <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 font-semibold">
             {recordType}
           </Badge>

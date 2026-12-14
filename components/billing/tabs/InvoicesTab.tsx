@@ -67,6 +67,8 @@ interface InvoicesTabProps {
   setStatusFilter: (status: string) => void;
   onRecordPayment: (inv: any) => void;
   onViewReceipt: (inv: any) => void;
+  onCancelInvoice?: (inv: any) => void;
+  isAdmin?: boolean;
 }
 
 export default function InvoicesTab({
@@ -77,6 +79,8 @@ export default function InvoicesTab({
   setStatusFilter,
   onRecordPayment,
   onViewReceipt,
+  onCancelInvoice,
+  isAdmin = false,
 }: InvoicesTabProps) {
   const [patientSearchQuery, setPatientSearchQuery] = useState('');
   const [departmentFilters, setDepartmentFilters] = useState<string[]>([]);
@@ -267,6 +271,8 @@ export default function InvoicesTab({
                 <option value="paid">Paid</option>
                 <option value="partially_paid">Partially Paid</option>
                 <option value="pending">Pending</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="refunded">Refunded</option>
               </select>
             </div>
             <div className="w-full md:w-32">
@@ -342,7 +348,7 @@ export default function InvoicesTab({
                         <td className="p-3.5 text-slate-500 whitespace-nowrap">{formatDate(inv.created_at)}</td>
                         <td className="p-3.5 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            {parseFloat(inv.pending_due) > 0 && (
+                            {parseFloat(inv.pending_due) > 0 && inv.status !== 'cancelled' && inv.status !== 'refunded' && (
                               <button
                                 onClick={() => onRecordPayment(inv)}
                                 className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[10px] transition-colors"
@@ -357,6 +363,15 @@ export default function InvoicesTab({
                             >
                               Receipt
                             </button>
+                            {isAdmin && onCancelInvoice && inv.status !== 'cancelled' && inv.status !== 'refunded' && (
+                              <button
+                                onClick={() => onCancelInvoice(inv)}
+                                className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg font-bold text-[10px] transition-colors cursor-pointer"
+                                title="Cancel Bill (Admin Only)"
+                              >
+                                Cancel
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

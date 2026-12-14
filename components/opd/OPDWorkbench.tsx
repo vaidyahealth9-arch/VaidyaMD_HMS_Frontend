@@ -647,6 +647,8 @@ export default function OPDWorkbench({
 
     defaultValues: {
 
+      visit_date: '',
+
       weight: '',
 
       height: '',
@@ -1017,7 +1019,12 @@ export default function OPDWorkbench({
       },
       doctor: resolvedDoctor,
 
-      visitDate: new Date().toISOString().split('T')[0],
+      visitDate:
+        formVals.visit_date ||
+        latestConsultation?.data?.visit_date ||
+        (latestConsultation?.created_at
+          ? latestConsultation.created_at.split('T')[0]
+          : new Date().toISOString().split('T')[0]),
 
       chiefComplaint: formVals.chief_complaints,
 
@@ -1026,6 +1033,8 @@ export default function OPDWorkbench({
       pastHistory: formVals.previous_history,
 
       examination: formVals.examination,
+
+      previousInvestigations: formVals.previous_investigations,
 
       vitals: {
 
@@ -1062,7 +1071,7 @@ export default function OPDWorkbench({
             formVals.female_investigations ? `[Female Investigations]\n${formVals.female_investigations}` : '',
             formVals.male_investigations ? `[Male Investigations]\n${formVals.male_investigations}` : '',
           ].filter(Boolean).join('\n\n')
-        : (formVals.investigations_to_be_advised || formVals.investigations_ordered || formVals.previous_investigations),
+        : (formVals.investigations_to_be_advised || formVals.investigations_ordered),
 
       medications: meds,
 
@@ -1204,6 +1213,7 @@ export default function OPDWorkbench({
       : [{ drug_name: '', dose: '', frequency: '', duration: '', instructions: '' }];
 
     reset({
+      visit_date: d.visit_date || (rec.created_at ? rec.created_at.split('T')[0] : ''),
       chief_complaints: d.chief_complaints || '',
       history_of_illness: d.history_of_illness || '',
       previous_history: d.previous_history || '',
@@ -1439,7 +1449,7 @@ export default function OPDWorkbench({
        const existingDoc = consultationHistory?.find((r: any) => r.id === targetRecordId)?.data?.doctor;
        const authorDoctor = resolveDoctorDetails(undefined, existingDoc);
 
-       const consultationPayload = {
+       const consultationPayload: Record<string, any> = {
 
          ...formData,
 
@@ -1472,6 +1482,12 @@ export default function OPDWorkbench({
          doctor_department: authorDoctor?.department,
 
        };
+
+       if (!isAdmin) {
+         delete consultationPayload.visit_date;
+       } else if (!consultationPayload.visit_date) {
+         delete consultationPayload.visit_date;
+       }
 
 
 
@@ -2174,7 +2190,7 @@ export default function OPDWorkbench({
         rec.data?.doctor || rec.data
       ),
 
-      visitDate: rec.created_at ? rec.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+      visitDate: rec.data?.visit_date || (rec.created_at ? rec.created_at.split('T')[0] : new Date().toISOString().split('T')[0]),
 
       chiefComplaint: rec.data?.chief_complaints,
 
@@ -2183,6 +2199,8 @@ export default function OPDWorkbench({
       pastHistory: rec.data?.previous_history || rec.data?.past_medical_history,
 
       examination: rec.data?.examination,
+
+      previousInvestigations: rec.data?.previous_investigations,
 
       vitals: {
 
@@ -2214,7 +2232,7 @@ export default function OPDWorkbench({
 
       differentialDiagnosis: rec.data?.differential_diagnosis,
 
-      investigations: rec.data?.investigations_to_be_advised || rec.data?.investigations_ordered || rec.data?.previous_investigations,
+      investigations: rec.data?.investigations_to_be_advised || rec.data?.investigations_ordered,
 
       medications: meds,
 
@@ -2468,6 +2486,24 @@ export default function OPDWorkbench({
             /* ========================================================= */
 
             <form onSubmit={handleSubmit((data) => onSubmit(data, false))} className="space-y-5 w-full pb-24">
+
+              {isAdmin && (
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-700">Prescription / Visit Date</span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                      Admin Only
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="date"
+                      {...register('visit_date')}
+                      className="h-8 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Active Consultation In-Place Update or Read-Only Alert */}
               {activeConsultationRecordId && (

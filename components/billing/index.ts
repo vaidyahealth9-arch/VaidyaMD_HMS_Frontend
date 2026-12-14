@@ -3,6 +3,7 @@ export { default as StatusBadge } from './StatusBadge';
 export { default as PatientSearchDropdown } from './PatientSearchDropdown';
 export { default as InvoiceLineItemsEditor } from './InvoiceLineItemsEditor';
 export { default as RecordPaymentModal, UnifiedPaymentModal } from './RecordPaymentModal';
+export { default as CancelInvoiceModal } from './CancelInvoiceModal';
 export { default as ReceiptModal } from './ReceiptModal';
 export { default as NewInvoiceSheet, UnifiedInvoiceSheet } from './NewInvoiceSheet';
 export { default as UniversalBillingModal } from './UniversalBillingModal';
