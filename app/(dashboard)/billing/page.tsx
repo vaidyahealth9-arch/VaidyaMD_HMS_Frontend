@@ -22,6 +22,7 @@ import {
   DoctorRevenueTab,
   RecordPaymentModal,
   CancelInvoiceModal,
+  RefundInvoiceModal,
   ReceiptModal,
   NewInvoiceSheet,
 } from '@/components/billing';
@@ -56,6 +57,7 @@ export default function BillingPage() {
   }>({});
   const [paymentModalInv, setPaymentModalInv] = useState<Invoice | null>(null);
   const [cancelModalInv, setCancelModalInv] = useState<Invoice | null>(null);
+  const [refundModalInv, setRefundModalInv] = useState<Invoice | null>(null);
   const [receiptModalInv, setReceiptModalInv] = useState<Invoice | null>(null);
 
   useEffect(() => {
@@ -189,6 +191,7 @@ export default function BillingPage() {
           onRecordPayment={(inv) => setPaymentModalInv(inv)}
           onViewReceipt={(inv) => setReceiptModalInv(inv)}
           onCancelInvoice={(inv) => setCancelModalInv(inv)}
+          onRefundInvoice={(inv) => setRefundModalInv(inv)}
           isAdmin={isAdmin}
         />
       )}
@@ -227,6 +230,18 @@ export default function BillingPage() {
           onClose={() => setCancelModalInv(null)}
           onSuccess={() => {
             setCancelModalInv(null);
+            loadData();
+          }}
+        />
+      )}
+
+      {refundModalInv && (
+        <RefundInvoiceModal
+          invoice={refundModalInv}
+          isOpen={!!refundModalInv}
+          onClose={() => setRefundModalInv(null)}
+          onSuccess={() => {
+            setRefundModalInv(null);
             loadData();
           }}
         />

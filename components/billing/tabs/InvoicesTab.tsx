@@ -68,6 +68,7 @@ interface InvoicesTabProps {
   onRecordPayment: (inv: any) => void;
   onViewReceipt: (inv: any) => void;
   onCancelInvoice?: (inv: any) => void;
+  onRefundInvoice?: (inv: any) => void;
   isAdmin?: boolean;
 }
 
@@ -80,6 +81,7 @@ export default function InvoicesTab({
   onRecordPayment,
   onViewReceipt,
   onCancelInvoice,
+  onRefundInvoice,
   isAdmin = false,
 }: InvoicesTabProps) {
   const [patientSearchQuery, setPatientSearchQuery] = useState('');
@@ -363,7 +365,16 @@ export default function InvoicesTab({
                             >
                               Receipt
                             </button>
-                            {isAdmin && onCancelInvoice && inv.status !== 'cancelled' && inv.status !== 'refunded' && (
+                            {isAdmin && onRefundInvoice && parseFloat(inv.paid_amount || 0) > 0 && inv.status !== 'cancelled' && inv.status !== 'refunded' && (
+                              <button
+                                onClick={() => onRefundInvoice(inv)}
+                                className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg font-bold text-[10px] transition-colors cursor-pointer"
+                                title="Refund Paid Amount (Admin Only)"
+                              >
+                                Refund
+                              </button>
+                            )}
+                            {isAdmin && onCancelInvoice && inv.status !== 'cancelled' && (
                               <button
                                 onClick={() => onCancelInvoice(inv)}
                                 className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg font-bold text-[10px] transition-colors cursor-pointer"
