@@ -31,15 +31,18 @@ export default function RegisterPatientPage() {
   const [doctorsList, setDoctorsList] = useState<any[]>([]);
   const [registeredSuccessData, setRegisteredSuccessData] = useState<RegistrationSuccessData | null>(null);
 
-  // Registration Tariff & Billing State
-  const [tariffFee, setTariffFee] = useState<number>(500);
+  // Registration Tariff & Itemized Billing State
+  const [registrationFee, setRegistrationFee] = useState<number>(500);
+  const [consultationFee, setConsultationFee] = useState<number>(500);
+  const [includeConsultation, setIncludeConsultation] = useState<boolean>(true);
   const [tariffPaymentStatus, setTariffPaymentStatus] = useState<'paid' | 'pending' | 'waived'>('paid');
   const [paymentMethod, setPaymentMethod] = useState<string>('cash');
 
   // OPD Direct Check-in State
-  const [queueForOpd, setQueueForOpd] = useState(false);
+  const [queueForOpd, setQueueForOpd] = useState(true);
   const [opdDoctorId, setOpdDoctorId] = useState('');
   const [opdVisitType, setOpdVisitType] = useState('consultation');
+  const [linkedAppointmentId, setLinkedAppointmentId] = useState<string | null>(null);
 
   const {
     form,
@@ -57,6 +60,26 @@ export default function RegisterPatientPage() {
     authApi.listUsers().then((u: any) => {
       if (Array.isArray(u)) setDoctorsList(u.filter((x: any) => isUserDoctor(x)));
     }).catch(() => {});
+
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const aptId = params.get('appointment_id');
+      const nameParam = params.get('name');
+      const phoneParam = params.get('phone');
+      const genderParam = params.get('gender');
+      const doctorParam = params.get('doctor_id');
+      const visitTypeParam = params.get('visit_type');
+
+      if (aptId) setLinkedAppointmentId(aptId);
+      if (nameParam) update('name', nameParam);
+      if (phoneParam) update('phone', phoneParam);
+      if (genderParam) update('gender', genderParam);
+      if (doctorParam) {
+        update('treating_doctor_id', doctorParam);
+        setOpdDoctorId(doctorParam);
+      }
+      if (visitTypeParam) setOpdVisitType(visitTypeParam);
+    }
   }, []);
 
   const activeBranchId = currentBranch?.id || branches?.[0]?.id || user?.branch_id;
@@ -97,30 +120,51 @@ export default function RegisterPatientPage() {
         await patientsApi.linkPartner(primaryPatient.id, partnerRes.id).catch(() => {});
       }
 
-      // Generate Single Consolidated Couple Registration Invoice if tariff > 0
+      // Generate Itemized Registration & Consultation Invoice if total > 0
       let invoiceRes: any = null;
-      if (tariffFee > 0 && tariffPaymentStatus !== 'waived') {
+      const effectiveConsultFee = includeConsultation ? consultationFee : 0;
+      const totalTariffFee = (registrationFee || 0) + (effectiveConsultFee || 0);
+      const assignedDoctor = doctorsList.find((d) => d.id === (form.treating_doctor_id || opdDoctorId));
+      const doctorDisplayName = assignedDoctor ? (assignedDoctor.name?.startsWith('Dr.') ? assignedDoctor.name : `Dr. ${assignedDoctor.name}`) : 'OPD Consultant';
+
+      if (totalTariffFee > 0 && tariffPaymentStatus !== 'waived') {
         try {
-          const itemDesc = isCouple
-            ? `Couple Registration & Initial Consultation - [Primary: ${primaryPatient.name}] & [Spouse: ${partnerRes?.name || 'Partner'}]`
-            : `Patient Registration & Initial Consultation - ${primaryPatient.name}`;
+          const invoiceItems: any[] = [];
+          if (registrationFee > 0) {
+            invoiceItems.push({
+              description: isCouple
+                ? `Couple Registration Fee - [Primary: ${primaryPatient.name}] & [Spouse: ${partnerRes?.name || 'Spouse'}] (Spouse Waived ₹0)`
+                : `Patient Registration Fee - ${primaryPatient.name}`,
+              quantity: 1,
+              unit_price: registrationFee,
+              total: registrationFee,
+              service_code: isCouple ? 'REG-COUPLE' : 'REG-PATIENT',
+            });
+          }
+
+          if (effectiveConsultFee > 0) {
+            invoiceItems.push({
+              description: isCouple
+                ? `Initial Couple OPD Consultation - ${doctorDisplayName}`
+                : `Initial OPD Consultation - ${doctorDisplayName}`,
+              quantity: 1,
+              unit_price: effectiveConsultFee,
+              total: effectiveConsultFee,
+              service_code: 'CONS-OPD',
+            });
+          }
+
           const invNotes = isCouple
-            ? `Consolidated couple registration tariff for ${primaryPatient.name} (${primaryPatient.vid}) and ${partnerRes?.name || 'Spouse'} (${partnerRes?.vid || ''}). Spouse fee waived (₹0).`
-            : `Registration tariff for ${primaryPatient.name} (${primaryPatient.vid})`;
+            ? `Itemized couple registration & consultation for ${primaryPatient.name} (${primaryPatient.vid}) and ${partnerRes?.name || 'Spouse'}.`
+            : `Itemized registration & consultation for ${primaryPatient.name} (${primaryPatient.vid})`;
 
           invoiceRes = await billingApi.createInvoice({
             patient_id: primaryPatient.id,
             appointment_source: 'OP',
             source_module: 'opd',
-            reason_for_attendance: isCouple ? 'Couple Registration' : 'Patient Registration',
-            items: [{
-              description: itemDesc,
-              quantity: 1,
-              unit_price: tariffFee,
-              total: tariffFee,
-              service_code: isCouple ? 'REG-COUPLE' : 'REG-PATIENT',
-            }],
-            paid_amount: tariffPaymentStatus === 'paid' ? tariffFee : 0,
+            reason_for_attendance: isCouple ? 'Couple Registration & OPD' : 'Patient Registration & OPD',
+            items: invoiceItems,
+            paid_amount: tariffPaymentStatus === 'paid' ? totalTariffFee : 0,
             payment_method: tariffPaymentStatus === 'paid' ? paymentMethod : 'pending',
             branch_id: activeBranchId,
             notes: invNotes,
@@ -130,10 +174,19 @@ export default function RegisterPatientPage() {
         }
       }
 
-      // Direct Check-In to Today's OPD Waiting Queue if selected
+      // Direct Check-In to Today's OPD Waiting Queue (or link existing unregistered appointment)
       let appointmentRes: any = null;
       const effectiveDoctorId = form.treating_doctor_id || opdDoctorId || doctorsList[0]?.id;
-      if (queueForOpd && effectiveDoctorId) {
+      if (linkedAppointmentId) {
+        try {
+          appointmentRes = await appointmentsApi.update(linkedAppointmentId, {
+            patient_id: primaryPatient.id,
+            status: queueForOpd ? 'waiting' : 'scheduled',
+          });
+        } catch (apptErr) {
+          console.warn('Appointment link & check-in notice:', apptErr);
+        }
+      } else if (queueForOpd && effectiveDoctorId) {
         try {
           const apptMeta: Record<string, any> = {};
           if (isCouple && partnerRes) {
@@ -180,7 +233,7 @@ export default function RegisterPatientPage() {
         primary: primaryPatient,
         partner: partnerRes,
         invoice: invoiceRes,
-        fee: tariffFee,
+        fee: totalTariffFee,
         appointment: appointmentRes,
         queuedToOpd: Boolean(appointmentRes),
       });
@@ -208,6 +261,29 @@ export default function RegisterPatientPage() {
           </Link>
         }
       />
+
+      {linkedAppointmentId && (
+        <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs font-medium flex items-center justify-between gap-2">
+          <span>
+            <strong>Completing Arrival Registration:</strong> Details pre-filled from the scheduled appointment. Saving will generate the VID, bill any applicable tariff, and move the appointment to the Waiting Queue.
+          </span>
+        </div>
+      )}
+
+      {linkedAppointmentId && (
+        <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-md text-xs font-semibold flex items-center justify-between">
+          <span>
+            Converting scheduled unregistered appointment — saving will register this patient, generate their VID, and check them into the OPD queue.
+          </span>
+          <button
+            type="button"
+            onClick={() => setLinkedAppointmentId(null)}
+            className="text-amber-700 hover:text-amber-900 underline text-[11px] ml-3 flex-shrink-0"
+          >
+            Unlink
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-md text-xs font-semibold flex items-center justify-between">
@@ -248,8 +324,12 @@ export default function RegisterPatientPage() {
 
         <RegistrationTariffSection
           registrationMode={registrationMode}
-          tariffFee={tariffFee}
-          setTariffFee={setTariffFee}
+          registrationFee={registrationFee}
+          setRegistrationFee={setRegistrationFee}
+          consultationFee={consultationFee}
+          setConsultationFee={setConsultationFee}
+          includeConsultation={includeConsultation}
+          setIncludeConsultation={setIncludeConsultation}
           tariffPaymentStatus={tariffPaymentStatus}
           setTariffPaymentStatus={setTariffPaymentStatus}
           paymentMethod={paymentMethod}
@@ -259,6 +339,7 @@ export default function RegisterPatientPage() {
           queueForOpd={queueForOpd}
           setQueueForOpd={setQueueForOpd}
           treatingDoctorId={form.treating_doctor_id}
+          onSelectDoctor={(docId) => update('treating_doctor_id', docId)}
           doctorsList={doctorsList}
           opdDoctorId={opdDoctorId}
           setOpdDoctorId={setOpdDoctorId}

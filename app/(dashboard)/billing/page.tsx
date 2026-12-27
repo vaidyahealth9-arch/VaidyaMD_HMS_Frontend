@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { billingApi, patientsApi } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   Receipt,
   FileText,
@@ -20,6 +21,8 @@ import {
   PackagesTab,
   DoctorRevenueTab,
   RecordPaymentModal,
+  CancelInvoiceModal,
+  RefundInvoiceModal,
   ReceiptModal,
   NewInvoiceSheet,
 } from '@/components/billing';
@@ -27,6 +30,9 @@ import type { LineItem, Invoice } from '@/features/billing/types';
 
 export default function BillingPage() {
   const searchParams = useSearchParams();
+  const { user, activeRole } = useAuth();
+  const userRole = (user?.role || activeRole || '').toLowerCase();
+  const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'hospital_admin';
   const tabParam = searchParams.get('tab');
   const statusParam = searchParams.get('status');
 
@@ -50,6 +56,8 @@ export default function BillingPage() {
     packageId?: string;
   }>({});
   const [paymentModalInv, setPaymentModalInv] = useState<Invoice | null>(null);
+  const [cancelModalInv, setCancelModalInv] = useState<Invoice | null>(null);
+  const [refundModalInv, setRefundModalInv] = useState<Invoice | null>(null);
   const [receiptModalInv, setReceiptModalInv] = useState<Invoice | null>(null);
 
   useEffect(() => {
@@ -182,6 +190,9 @@ export default function BillingPage() {
           setStatusFilter={setStatusFilter}
           onRecordPayment={(inv) => setPaymentModalInv(inv)}
           onViewReceipt={(inv) => setReceiptModalInv(inv)}
+          onCancelInvoice={(inv) => setCancelModalInv(inv)}
+          onRefundInvoice={(inv) => setRefundModalInv(inv)}
+          isAdmin={isAdmin}
         />
       )}
 
@@ -209,6 +220,30 @@ export default function BillingPage() {
             loadData();
           }}
           context="billing"
+        />
+      )}
+
+      {cancelModalInv && (
+        <CancelInvoiceModal
+          invoice={cancelModalInv}
+          isOpen={!!cancelModalInv}
+          onClose={() => setCancelModalInv(null)}
+          onSuccess={() => {
+            setCancelModalInv(null);
+            loadData();
+          }}
+        />
+      )}
+
+      {refundModalInv && (
+        <RefundInvoiceModal
+          invoice={refundModalInv}
+          isOpen={!!refundModalInv}
+          onClose={() => setRefundModalInv(null)}
+          onSuccess={() => {
+            setRefundModalInv(null);
+            loadData();
+          }}
         />
       )}
 

@@ -110,8 +110,15 @@ export default function DoctorProductivityTab({ data, isLoading }: DoctorProduct
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Avg Consultation Time</p>
-              <h3 className="text-2xl font-bold text-slate-900 mt-0.5">18.0 min</h3>
-              <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Clinical workflow benchmark</p>
+              <h3 className="text-2xl font-bold text-slate-900 mt-0.5">
+                {(() => {
+                  const timed = doctors.filter((d) => (d.avg_duration_minutes || 0) > 0);
+                  if (timed.length === 0) return '—';
+                  const avg = timed.reduce((s, d) => s + (d.avg_duration_minutes || 0), 0) / timed.length;
+                  return `${avg.toFixed(1)} min`;
+                })()}
+              </h3>
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5">Based on logged consult durations</p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
               <Clock className="w-5 h-5" />

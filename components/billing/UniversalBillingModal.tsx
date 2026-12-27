@@ -222,6 +222,9 @@ export default function UniversalBillingModal({
         unit_price: it.unit_price || 0,
         total: it.total !== undefined ? it.total : (it.quantity || 1) * (it.unit_price || 0),
         service_code: it.service_code || undefined,
+        item_name: it.item_name || undefined,
+        batch_id: it.batch_id || undefined,
+        batch_number: it.batch_number || undefined,
         patient_package_id: it.patient_package_id || undefined,
         package_item_id: it.package_item_id || undefined,
       }));
@@ -269,6 +272,9 @@ export default function UniversalBillingModal({
           indent_id: sourceReferenceId || undefined,
           items: normalizedItems.map((it) => ({
             item_code: it.service_code || it.description,
+            item_name: it.item_name || it.description.replace(/\s*\(Batch:.*\)$/, '').trim(),
+            batch_id: it.batch_id,
+            batch_number: it.batch_number,
             quantity: it.quantity,
           })),
           discount: discountAmt,
@@ -303,6 +309,7 @@ export default function UniversalBillingModal({
             total: b.total_price,
             service_code: b.item_code,
           })),
+          dispensed_batches: dispenseRes.dispensed_batches || [],
           subtotal: dispenseRes.subtotal,
           discount: dispenseRes.discount,
           round_off: dispenseRes.round_off,

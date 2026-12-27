@@ -184,7 +184,14 @@ export default function FinancialTab({
               <tbody className="divide-y divide-slate-100 font-medium">
                 {doctorBreakdown.map((doc: any, idx: number) => {
                   const rawName = (doc.doctor_name || doc.name || 'Unknown Clinician').trim();
-                  const displayName = rawName.toLowerCase().startsWith('dr.') ? rawName : `Dr. ${rawName}`;
+                  const lowerName = rawName.toLowerCase();
+                  const skipPrefix =
+                    lowerName.startsWith('dr.') ||
+                    lowerName.startsWith('dr ') ||
+                    lowerName.includes('unassigned') ||
+                    lowerName.includes('front desk') ||
+                    lowerName.includes('walk-in');
+                  const displayName = skipPrefix ? rawName : `Dr. ${rawName}`;
                   const avgVal = Number(doc.avg_per_patient) || 0;
                   return (
                     <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
