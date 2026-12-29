@@ -45,6 +45,7 @@ export default function AddBedsideItemModal({
   const [serviceCode, setServiceCode] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [unitPrice, setUnitPrice] = useState('');
+  const [packInfo, setPackInfo] = useState<{ size: number; price: number } | null>(null);
   const [notes, setNotes] = useState('');
 
   const postItemMutation = useMutation({
@@ -97,12 +98,14 @@ export default function AddBedsideItemModal({
     setItemName(preset.name);
     setServiceCode(preset.service_code);
     setUnitPrice(String(preset.unit_price));
+    setPackInfo(null);
   };
 
   const handleSelectPharmacyItem = (selection: PharmacyItemSelection) => {
     setItemName(selection.itemName);
     setServiceCode(selection.itemCode);
     if (selection.unitPrice > 0) setUnitPrice(String(selection.unitPrice));
+    setPackInfo(selection.packSize && selection.packPrice ? { size: selection.packSize, price: selection.packPrice } : null);
     if (selection.category) setCategory(selection.category);
   };
 
@@ -111,6 +114,7 @@ export default function AddBedsideItemModal({
     setServiceCode('');
     setQuantity('1');
     setUnitPrice('');
+    setPackInfo(null);
     setNotes('');
     onClose();
   };
@@ -256,6 +260,8 @@ export default function AddBedsideItemModal({
             setQuantity={setQuantity}
             unitPrice={unitPrice}
             setUnitPrice={setUnitPrice}
+            packSize={packInfo?.size}
+            packPrice={packInfo?.price}
           />
 
           {/* Notes */}

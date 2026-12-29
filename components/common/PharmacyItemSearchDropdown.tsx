@@ -13,6 +13,8 @@ export interface PharmacyItemSelection {
   genericName?: string;
   category?: string;
   unitPrice: number;
+  packSize?: number;
+  packPrice?: number;
   totalAvailable: number;
   rackLocation?: string;
 }
@@ -67,19 +69,27 @@ export default function PharmacyItemSearchDropdown({
       if (!name) continue;
       const key = name.toLowerCase();
       const qty = Number(b.quantity_available || 0);
-      const price = Number(b.sale_price || b.mrp || 0);
+      const packSize = Math.max(1, Number(b.pack_size || 1));
+      const packPrice = Number(b.selling_price || b.sale_price || b.mrp || 0);
+      const unitPrice = Math.round((packPrice / packSize) * 100) / 100;
 
       const existing = map.get(key);
       if (existing) {
         existing.totalAvailable += qty;
-        if (!existing.unitPrice && price > 0) existing.unitPrice = price;
+        if (!existing.unitPrice && unitPrice > 0) {
+          existing.unitPrice = unitPrice;
+          existing.packSize = packSize;
+          existing.packPrice = packPrice;
+        }
       } else {
         map.set(key, {
           itemName: name,
           itemCode: b.item_code || '',
           genericName: b.generic_name || '',
           category: b.category || 'Medication',
-          unitPrice: price,
+          unitPrice,
+          packSize,
+          packPrice,
           totalAvailable: qty,
           rackLocation: b.rack_location || '',
         });
@@ -188,6 +198,7 @@ export default function PharmacyItemSearchDropdown({
                       {item.unitPrice > 0 && (
                         <span className="text-indigo-600 font-bold">
                           · {formatCurrency(item.unitPrice)}
+                          {item.packSize && item.packSize > 1 ? `/unit (${formatCurrency(item.packPrice || 0)}/pack of ${item.packSize})` : ''}
                         </span>
                       )}
                     </div>
