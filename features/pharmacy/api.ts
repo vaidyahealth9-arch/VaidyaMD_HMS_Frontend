@@ -28,6 +28,8 @@ export const pharmacyApi = {
     request<any>(`/core/pharmacy/batches/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteBatch: (id: string, params?: { deactivate_all?: boolean }) =>
     request<any>(`/core/pharmacy/batches/${id}${toQueryString(params)}`, { method: 'DELETE' }),
+  listStockLogs: (params?: { batch_id?: string; item_code?: string; batch_number?: string; search?: string; action?: string; limit?: number }) =>
+    request<any[]>(`/core/pharmacy/stock-logs${toQueryString(params)}`),
   
   parseOcrInvoice: (payload?: { base64_image?: string; invoice_hint?: string; file_name?: string; vendor_name?: string } | Record<string, any>) =>
     request<any>('/core/pharmacy/ocr/invoice', { method: 'POST', body: JSON.stringify(payload || {}) }),

@@ -88,9 +88,12 @@ export default function InventoryTab({
     const map = new Map<string, any>();
 
     for (const b of filteredBatches) {
-      const code = b.item_code;
-      if (!map.has(code)) {
-        map.set(code, {
+      // Group by item_code + normalized item_name so distinct drugs sharing an HSN code never merge
+      const normalizedName = (b.item_name || '').trim().toLowerCase();
+      const groupKey = `${(b.item_code || '').trim()}::${normalizedName}`;
+      if (!map.has(groupKey)) {
+        map.set(groupKey, {
+          group_key: groupKey,
           item_code: b.item_code,
           item_name: b.item_name,
           generic_name: b.generic_name,
@@ -104,7 +107,7 @@ export default function InventoryTab({
         });
       }
 
-      const drug = map.get(code);
+      const drug = map.get(groupKey);
       drug.total_available += Number(b.quantity_available || 0);
       drug.batches.push(b);
       // Keep pack_size updated if batch has it
@@ -252,7 +255,7 @@ export default function InventoryTab({
                 </tr>
               ) : (
                 groupedDrugs.map((drug) => {
-                  const isExpanded = expandedCodes.has(drug.item_code);
+                  const isExpanded = expandedCodes.has(drug.group_key);
                   const packSize = drug.pack_size || 1;
                   const totalUnits = drug.total_available;
                   const isLowStock = totalUnits < 20;
@@ -268,13 +271,13 @@ export default function InventoryTab({
                   const isEarliestExpiringSoon = earliestBatch && (new Date(earliestBatch.expiry_date).getTime() - new Date().getTime() < 1000 * 60 * 60 * 24 * 90);
 
                   return (
-                    <React.Fragment key={drug.item_code}>
+                    <React.Fragment key={drug.group_key}>
                       <tr className={`hover:bg-slate-50/80 transition-colors ${isExpanded ? 'bg-slate-50/60' : ''}`}>
                         {/* Expand toggle */}
                         <td className="p-3 text-center">
                           <button
                             type="button"
-                            onClick={() => toggleExpand(drug.item_code)}
+                            onClick={() => toggleExpand(drug.group_key)}
                             className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/50 transition-colors"
                             title={isExpanded ? 'Collapse Batches' : 'Expand Batches'}
                           >
@@ -287,7 +290,7 @@ export default function InventoryTab({
                         </td>
 
                         {/* Drug Name & Code */}
-                        <td className="p-3.5 cursor-pointer" onClick={() => toggleExpand(drug.item_code)}>
+                        <td className="p-3.5 cursor-pointer" onClick={() => toggleExpand(drug.group_key)}>
                           <div className="flex items-center gap-2">
                             <div>
                               <p className="font-bold text-slate-900 hover:text-[rgb(var(--clr-primary))]">{drug.item_name}</p>
@@ -346,7 +349,7 @@ export default function InventoryTab({
                         <td className="p-3.5">
                           <button
                             type="button"
-                            onClick={() => toggleExpand(drug.item_code)}
+                            onClick={() => toggleExpand(drug.group_key)}
                             className="flex items-center gap-1.5 text-left group"
                           >
                             <Badge
